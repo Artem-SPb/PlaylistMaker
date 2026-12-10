@@ -94,14 +94,15 @@ class AudioPlayerFragment : Fragment() {
         viewModel.playerState.observe(viewLifecycleOwner) { state ->
             when (state) {
                 PlayerState.PLAYING -> {
-                    binding.playButton.setImageResource(R.drawable.ic_pause_circle)
+                    binding.playButton.setPlayingState(true)
                     binding.playButton.contentDescription = getString(R.string.player_pause_button_description)
                 }
                 PlayerState.PAUSED, PlayerState.PREPARED -> {
-                    binding.playButton.setImageResource(R.drawable.ic_play_circle)
+                    binding.playButton.setPlayingState(false)
                     binding.playButton.contentDescription = getString(R.string.player_play_button_description)
                 }
                 PlayerState.DEFAULT -> {
+                    binding.playButton.setPlayingState(false)
                     binding.playButton.isEnabled = false
                 }
             }
