@@ -1,15 +1,13 @@
 package com.artspb.playlistmaker.player.ui
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.RectF
+import android.graphics.drawable.Drawable
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
 import androidx.annotation.AttrRes
 import androidx.annotation.StyleRes
-import androidx.core.graphics.drawable.toBitmap
 import com.artspb.playlistmaker.R
 
 /**
@@ -17,8 +15,10 @@ import com.artspb.playlistmaker.R
  *
  * Почему я сделал именно так:
  * 1. Изображения для состояний «Играть» и «Пауза» передаются через XML-атрибуты `playImageResId` и `pauseImageResId`
- *    и сразу преобразуются в `Bitmap`, поэтому светлая и тёмная темы подхватываются автоматически из ресурсов.
- * 2. Прямоугольник `imageRect` пересчитывается в `onSizeChanged()`, а в `onDraw()` не создаётся никаких новых объектов.
+ *    и хранятся напрямую как `Drawable` (без лишней конвертации в `Bitmap`), поэтому светлая и тёмная темы
+ *    подхватываются автоматически из ресурсов.
+ * 2. Границы отрисовки (`setBounds`) задаю в `onSizeChanged()`, а в `onDraw()` рисую напрямую через `Drawable.draw()`,
+ *    не создавая никаких новых объектов.
  * 3. В `onTouchEvent()` обрабатываю `ACTION_DOWN` и `ACTION_UP`: когда пользователь отпускает палец,
  *    кнопка переключает состояние на противоположное и вызывает `performClick()` для запуска или паузы плеера.
  * 4. Добавил публичный метод `setPlayingState()`, чтобы фрагмент по данным из ViewModel мог вернуть кнопку
@@ -31,9 +31,8 @@ class PlaybackButtonView @JvmOverloads constructor(
     @StyleRes defStyleRes: Int = 0,
 ) : View(context, attrs, defStyleAttr, defStyleRes) {
 
-    private var playBitmap: Bitmap? = null
-    private var pauseBitmap: Bitmap? = null
-    private var imageRect = RectF(0f, 0f, 0f, 0f)
+    private var playDrawable: Drawable? = null
+    private var pauseDrawable: Drawable? = null
 
     private var isPlaying = false
 
@@ -45,8 +44,8 @@ class PlaybackButtonView @JvmOverloads constructor(
             defStyleRes
         ).apply {
             try {
-                playBitmap = getDrawable(R.styleable.PlaybackButtonView_playImageResId)?.toBitmap()
-                pauseBitmap = getDrawable(R.styleable.PlaybackButtonView_pauseImageResId)?.toBitmap()
+                playDrawable = getDrawable(R.styleable.PlaybackButtonView_playImageResId)
+                pauseDrawable = getDrawable(R.styleable.PlaybackButtonView_pauseImageResId)
             } finally {
                 recycle()
             }
@@ -62,14 +61,13 @@ class PlaybackButtonView @JvmOverloads constructor(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        imageRect.set(0f, 0f, w.toFloat(), h.toFloat())
+        playDrawable?.setBounds(0, 0, w, h)
+        pauseDrawable?.setBounds(0, 0, w, h)
     }
 
     override fun onDraw(canvas: Canvas) {
-        val currentBitmap = if (isPlaying) pauseBitmap else playBitmap
-        currentBitmap?.let { bitmap ->
-            canvas.drawBitmap(bitmap, null, imageRect, null)
-        }
+        val currentDrawable = if (isPlaying) pauseDrawable else playDrawable
+        currentDrawable?.draw(canvas)
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
