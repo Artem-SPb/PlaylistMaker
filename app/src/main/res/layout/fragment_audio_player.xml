@@ -77,18 +77,17 @@
                 app:layout_constraintTop_toBottomOf="@id/trackNameTextView"
                 tools:text="Имя исполнителя" />
 
-            <ImageButton
+            <com.artspb.playlistmaker.player.ui.PlaybackButtonView
                 android:id="@+id/playButton"
                 android:layout_width="@dimen/player_play_button_size"
                 android:layout_height="@dimen/player_play_button_size"
                 android:layout_marginTop="@dimen/player_play_button_margin_top"
-                android:background="@null"
                 android:contentDescription="@string/player_play_button_description"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_play_circle"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@id/artistNameTextView" />
+                app:layout_constraintTop_toBottomOf="@id/artistNameTextView"
+                app:pauseImageResId="@drawable/ic_pause_circle"
+                app:playImageResId="@drawable/ic_play_circle" />
 
             <ImageButton
                 android:id="@+id/addButton"
