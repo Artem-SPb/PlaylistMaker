@@ -25,6 +25,7 @@
     <string name="refresh_button_text">Обновить</string>
     <string name="nothing_found">Ничего не нашлось</string>
     <string name="network_error">Проблемы со связью\n\nЗагрузка не удалась. Проверьте подключение к интернету</string>
+    <string name="no_internet_connection">Отсутствует подключение к интернету</string>
 
     <string name="duration">Длительность</string>
     <string name="album">Альбом</string>
