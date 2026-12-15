@@ -1,10 +1,12 @@
 package com.artspb.playlistmaker.player.ui
 
+import android.content.IntentFilter
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
+import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
@@ -15,6 +17,7 @@ import com.artspb.playlistmaker.databinding.FragmentAudioPlayerBinding
 import com.artspb.playlistmaker.medialibrary.ui.showPlaylistSnackbar
 import com.artspb.playlistmaker.player.domain.PlayerState
 import com.artspb.playlistmaker.player.ui.models.AddTrackToPlaylistState
+import com.artspb.playlistmaker.util.NetworkBroadcastReceiver
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.bitmap.RoundedCorners
 import com.google.android.material.bottomsheet.BottomSheetBehavior
@@ -38,6 +41,8 @@ class AudioPlayerFragment : Fragment() {
     }
 
     private lateinit var bottomSheetBehavior: BottomSheetBehavior<LinearLayout>
+
+    private val networkBroadcastReceiver = NetworkBroadcastReceiver()
 
     private val playlistAdapter by lazy {
         PlaylistBottomSheetAdapter { playlist ->
@@ -184,9 +189,20 @@ class AudioPlayerFragment : Fragment() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        ContextCompat.registerReceiver(
+            requireContext(),
+            networkBroadcastReceiver,
+            IntentFilter(NetworkBroadcastReceiver.ACTION_CONNECTIVITY_CHANGE),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+    }
+
     override fun onPause() {
         super.onPause()
         viewModel.onPause()
+        requireContext().unregisterReceiver(networkBroadcastReceiver)
     }
 
     override fun onDestroyView() {

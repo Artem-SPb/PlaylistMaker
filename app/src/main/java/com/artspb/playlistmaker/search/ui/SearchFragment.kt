@@ -2,6 +2,7 @@ package com.artspb.playlistmaker.search.ui
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.IntentFilter
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -10,6 +11,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
@@ -18,6 +20,7 @@ import com.artspb.playlistmaker.R
 import com.artspb.playlistmaker.databinding.FragmentSearchBinding
 import com.artspb.playlistmaker.search.domain.models.Track
 import com.artspb.playlistmaker.search.ui.models.SearchState
+import com.artspb.playlistmaker.util.NetworkBroadcastReceiver
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.androidx.viewmodel.ext.android.viewModel
@@ -33,6 +36,8 @@ class SearchFragment : Fragment() {
     private lateinit var historyAdapter: TrackAdapter
 
     private var isClickAllowed = true
+
+    private val networkBroadcastReceiver = NetworkBroadcastReceiver()
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentSearchBinding.inflate(inflater, container, false)
@@ -175,6 +180,17 @@ class SearchFragment : Fragment() {
         super.onResume()
         isClickAllowed = true
         viewModel.onFragmentResume()
+        ContextCompat.registerReceiver(
+            requireContext(),
+            networkBroadcastReceiver,
+            IntentFilter(NetworkBroadcastReceiver.ACTION_CONNECTIVITY_CHANGE),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+    }
+
+    override fun onPause() {
+        super.onPause()
+        requireContext().unregisterReceiver(networkBroadcastReceiver)
     }
 
     override fun onDestroyView() {
