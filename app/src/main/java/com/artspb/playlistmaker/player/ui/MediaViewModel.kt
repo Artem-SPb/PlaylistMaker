@@ -7,31 +7,37 @@ import androidx.lifecycle.viewModelScope
 import com.artspb.playlistmaker.medialibrary.domain.db.FavoritesInteractor
 import com.artspb.playlistmaker.medialibrary.domain.db.PlaylistsInteractor
 import com.artspb.playlistmaker.medialibrary.domain.models.Playlist
-import com.artspb.playlistmaker.player.domain.AudioPlayerInteractor
-import com.artspb.playlistmaker.player.domain.PlayerState
+import com.artspb.playlistmaker.player.service.AudioPlayerServiceControl
+import com.artspb.playlistmaker.player.service.AudioPlayerState
 import com.artspb.playlistmaker.player.ui.models.AddTrackToPlaylistState
 import com.artspb.playlistmaker.search.domain.models.Track
 import com.artspb.playlistmaker.util.SingleLiveData
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Locale
 
+/**
+ * Моя ViewModel для экрана «Аудиоплеер» (слой Presentation).
+ *
+ * Почему я сделал именно так:
+ * 1. Управление воспроизведением и таймер вынесены в `MusicService`, а ViewModel взаимодействует
+ *    с сервисом только через интерфейс `AudioPlayerServiceControl`.
+ * 2. Подписываюсь на `StateFlow<AudioPlayerState>` из сервиса и транслирую актуальное состояние
+ *    (кнопка Play/Pause и таймер `mm:ss`) во фрагмент через `LiveData`.
+ * 3. По событиям жизненного цикла экрана принимаю решение, нужно ли показывать или скрывать
+ *    foreground-уведомление в шторке.
+ */
 class MediaViewModel(
     track: Track,
-    private val audioPlayer: AudioPlayerInteractor,
     private val favoritesInteractor: FavoritesInteractor,
     private val playlistsInteractor: PlaylistsInteractor
 ) : ViewModel() {
 
     private var currentTrack: Track = track
 
-    private val _playerState = MutableLiveData(PlayerState.DEFAULT)
-    val playerState: LiveData<PlayerState> = _playerState
+    private var audioPlayerControl: AudioPlayerServiceControl? = null
 
-    private val _progressTime = MutableLiveData("00:00")
-    val progressTime: LiveData<String> = _progressTime
+    private val _playerState = MutableLiveData<AudioPlayerState>(AudioPlayerState.Default)
+    val playerState: LiveData<AudioPlayerState> = _playerState
 
     private val _trackInfo = MutableLiveData<Track>()
     val trackInfo: LiveData<Track> = _trackInfo
@@ -45,19 +51,46 @@ class MediaViewModel(
     private val _addTrackState = SingleLiveData<AddTrackToPlaylistState>()
     val addTrackState: LiveData<AddTrackToPlaylistState> = _addTrackState
 
-    private val dateFormat by lazy { SimpleDateFormat("mm:ss", Locale.getDefault()) }
-
-    private var lastCurrentPosition = 0
-    private var positionOffset = 0
-
-    private var timerJob: Job? = null
+    private var serviceStateJob: Job? = null
     private var playlistsJob: Job? = null
 
     init {
         _trackInfo.value = currentTrack
         _isFavorite.value = currentTrack.isFavorite
         checkFavoriteStatus()
-        preparePlayer()
+    }
+
+    fun setAudioPlayerControl(audioPlayerControl: AudioPlayerServiceControl) {
+        this.audioPlayerControl = audioPlayerControl
+        serviceStateJob?.cancel()
+        serviceStateJob = viewModelScope.launch {
+            audioPlayerControl.getPlayerState().collect { state ->
+                _playerState.value = state
+            }
+        }
+    }
+
+    fun removeAudioPlayerControl() {
+        serviceStateJob?.cancel()
+        audioPlayerControl = null
+    }
+
+    fun onPlayButtonClicked() {
+        when (_playerState.value) {
+            is AudioPlayerState.Playing -> audioPlayerControl?.pausePlayer()
+            is AudioPlayerState.Prepared, is AudioPlayerState.Paused -> audioPlayerControl?.startPlayer()
+            else -> {}
+        }
+    }
+
+    fun showNotificationIfPlaying() {
+        if (_playerState.value is AudioPlayerState.Playing) {
+            audioPlayerControl?.showForegroundNotification()
+        }
+    }
+
+    fun hideNotification() {
+        audioPlayerControl?.hideForegroundNotification()
     }
 
     private fun checkFavoriteStatus() {
@@ -102,87 +135,10 @@ class MediaViewModel(
         }
     }
 
-    private fun preparePlayer() {
-        val previewUrl = currentTrack.previewUrl
-        if (previewUrl.isNullOrEmpty()) return
-
-        audioPlayer.preparePlayer(
-            url = previewUrl,
-            onPrepared = {
-                _playerState.postValue(PlayerState.PREPARED)
-            },
-            onCompletion = {
-                _playerState.postValue(PlayerState.PREPARED)
-                resetTimer()
-            },
-            onError = {
-                _playerState.postValue(PlayerState.DEFAULT)
-            }
-        )
-    }
-
-    private fun startPlayer() {
-        audioPlayer.startPlayer()
-        _playerState.value = PlayerState.PLAYING
-        startTimerUpdate()
-    }
-
-    private fun pausePlayer() {
-        audioPlayer.pausePlayer()
-        _playerState.value = PlayerState.PAUSED
-        pauseTimer()
-    }
-
-    fun onPlayButtonClicked() {
-        when (_playerState.value) {
-            PlayerState.PLAYING -> pausePlayer()
-            PlayerState.PREPARED, PlayerState.PAUSED -> startPlayer()
-            else -> {}
-        }
-    }
-
-    fun onPause() {
-        if (_playerState.value == PlayerState.PLAYING) {
-            pausePlayer()
-        }
-    }
-
-    private fun startTimerUpdate() {
-        timerJob?.cancel()
-        timerJob = viewModelScope.launch {
-            while (_playerState.value == PlayerState.PLAYING) {
-                val currentPosition = audioPlayer.getCurrentPosition()
-                if (lastCurrentPosition - currentPosition > 1000) {
-                    positionOffset += lastCurrentPosition - currentPosition
-                }
-                lastCurrentPosition = currentPosition
-
-                val displayTime = currentPosition + positionOffset
-                _progressTime.value = dateFormat.format(displayTime)
-                delay(UPDATE_TIMER_DELAY)
-            }
-        }
-    }
-
-    private fun pauseTimer() {
-        timerJob?.cancel()
-    }
-
-    private fun resetTimer() {
-        timerJob?.cancel()
-        _progressTime.value = "00:00"
-        lastCurrentPosition = 0
-        positionOffset = 0
-    }
-
     override fun onCleared() {
         super.onCleared()
-        audioPlayer.releasePlayer()
-        timerJob?.cancel()
+        serviceStateJob?.cancel()
+        audioPlayerControl = null
         playlistsJob?.cancel()
-    }
-
-    companion object {
-        private const val UPDATE_TIMER_DELAY = 300L
     }
 }
