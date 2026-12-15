@@ -6,15 +6,17 @@ package com.artspb.playlistmaker.player.service
  * Почему я объединил статус кнопки и текст прогресса в один sealed class:
  * Так UI всегда получает согласованное состояние за один раз — например, при завершении трека
  * (`Prepared`) кнопка сразу переключается на «Играть», а таймер сбрасывается на `00:00`.
+ * `Default` и `Prepared` сделал `data object`, чтобы `StateFlow` не создавал лишние экземпляры
+ * и корректно сравнивал одинаковые состояния.
  */
 sealed class AudioPlayerState(
     val isPlayButtonEnabled: Boolean,
     val isPlaying: Boolean,
     val progress: String
 ) {
-    class Default : AudioPlayerState(false, false, DEFAULT_TIME)
+    data object Default : AudioPlayerState(false, false, DEFAULT_TIME)
 
-    class Prepared : AudioPlayerState(true, false, DEFAULT_TIME)
+    data object Prepared : AudioPlayerState(true, false, DEFAULT_TIME)
 
     data class Playing(val currentProgress: String) : AudioPlayerState(true, true, currentProgress)
 

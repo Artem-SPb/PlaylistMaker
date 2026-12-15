@@ -30,6 +30,7 @@ import com.artspb.playlistmaker.util.NetworkBroadcastReceiver
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.bitmap.RoundedCorners
 import com.google.android.material.bottomsheet.BottomSheetBehavior
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.koin.core.parameter.parametersOf
 import java.text.SimpleDateFormat
@@ -235,7 +236,24 @@ class AudioPlayerFragment : Fragment() {
     }
 
     private fun requestNotificationPermissionIfNeeded() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotificationPermission()) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || hasNotificationPermission()) {
+            return
+        }
+        if (wasNotificationPermissionAsked) return
+        wasNotificationPermissionAsked = true
+
+        if (shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.notification_permission_title)
+                .setMessage(R.string.notification_permission_rationale)
+                .setNegativeButton(R.string.cancel_button) { dialog, _ ->
+                    dialog.dismiss()
+                }
+                .setPositiveButton(R.string.allow_button) { _, _ ->
+                    requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+                .show()
+        } else {
             requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
@@ -279,5 +297,9 @@ class AudioPlayerFragment : Fragment() {
         super.onDestroyView()
         unbindMusicService()
         _binding = null
+    }
+
+    companion object {
+        private var wasNotificationPermissionAsked = false
     }
 }

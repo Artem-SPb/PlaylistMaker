@@ -11,6 +11,7 @@ import android.media.MediaPlayer
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.artspb.playlistmaker.R
@@ -45,7 +46,7 @@ class MusicService : Service(), AudioPlayerServiceControl {
 
     private val binder = MusicServiceBinder()
 
-    private val _playerState = MutableStateFlow<AudioPlayerState>(AudioPlayerState.Default())
+    private val _playerState = MutableStateFlow<AudioPlayerState>(AudioPlayerState.Default)
 
     private var songUrl: String = ""
     private var artistName: String = ""
@@ -130,7 +131,7 @@ class MusicService : Service(), AudioPlayerServiceControl {
 
     private fun initMediaPlayer() {
         if (songUrl.isEmpty()) {
-            _playerState.value = AudioPlayerState.Default()
+            _playerState.value = AudioPlayerState.Default
             return
         }
 
@@ -141,23 +142,24 @@ class MusicService : Service(), AudioPlayerServiceControl {
             player.prepareAsync()
             player.setOnPreparedListener {
                 resetTimerCounters()
-                _playerState.value = AudioPlayerState.Prepared()
+                _playerState.value = AudioPlayerState.Prepared
             }
             player.setOnCompletionListener {
                 timerJob?.cancel()
                 resetTimerCounters()
-                _playerState.value = AudioPlayerState.Prepared()
+                _playerState.value = AudioPlayerState.Prepared
                 hideForegroundNotification()
             }
             player.setOnErrorListener { _, _, _ ->
                 timerJob?.cancel()
                 resetTimerCounters()
-                _playerState.value = AudioPlayerState.Default()
+                _playerState.value = AudioPlayerState.Default
                 hideForegroundNotification()
                 true
             }
         } catch (e: Exception) {
-            _playerState.value = AudioPlayerState.Default()
+            Log.e(TAG, "Error initializing MediaPlayer for url=$songUrl", e)
+            _playerState.value = AudioPlayerState.Default
         }
     }
 
@@ -201,7 +203,7 @@ class MusicService : Service(), AudioPlayerServiceControl {
             release()
         }
         mediaPlayer = null
-        _playerState.value = AudioPlayerState.Default()
+        _playerState.value = AudioPlayerState.Default
     }
 
     private fun createNotificationChannel() {
@@ -248,6 +250,7 @@ class MusicService : Service(), AudioPlayerServiceControl {
         const val EXTRA_ARTIST_NAME = "extra_artist_name"
         const val EXTRA_TRACK_NAME = "extra_track_name"
 
+        private const val TAG = "MusicService"
         private const val NOTIFICATION_CHANNEL_ID = "music_service_channel"
         private const val SERVICE_NOTIFICATION_ID = 100
         private const val UPDATE_TIMER_DELAY = 300L

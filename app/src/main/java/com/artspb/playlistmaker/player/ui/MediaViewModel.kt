@@ -36,7 +36,7 @@ class MediaViewModel(
 
     private var audioPlayerControl: AudioPlayerServiceControl? = null
 
-    private val _playerState = MutableLiveData<AudioPlayerState>(AudioPlayerState.Default())
+    private val _playerState = MutableLiveData<AudioPlayerState>(AudioPlayerState.Default)
     val playerState: LiveData<AudioPlayerState> = _playerState
 
     private val _trackInfo = MutableLiveData<Track>()
@@ -65,7 +65,7 @@ class MediaViewModel(
         serviceStateJob?.cancel()
         serviceStateJob = viewModelScope.launch {
             audioPlayerControl.getPlayerState().collect { state ->
-                _playerState.postValue(state)
+                _playerState.value = state
             }
         }
     }
